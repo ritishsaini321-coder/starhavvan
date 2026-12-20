@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Board } from "./ui/Board";
 import { TOKEN_COLOR } from "./ui/tokens";
@@ -37,9 +37,39 @@ function loadSettings(): Settings {
   }
 }
 
+function subscribeStorage() {
+  return () => undefined;
+}
+
+function savedGameSnapshot() {
+  return localStorage.getItem(SAVE_KEY);
+}
+
+function noSavedGame() {
+  return null;
+}
+
+let cachedSettingsRaw = "";
+let cachedSettings = DEFAULT_SETTINGS;
+
+function settingsSnapshot(): Settings {
+  const raw = localStorage.getItem(SETTINGS_KEY) ?? "";
+  if (raw === cachedSettingsRaw) return cachedSettings;
+  cachedSettingsRaw = raw;
+  cachedSettings = loadSettings();
+  return cachedSettings;
+}
+
+function serverSettings(): Settings {
+  return DEFAULT_SETTINGS;
+}
+
 export default function App() {
   const [screen, setScreen] = useState<"menu" | "setup" | "lobby" | "game" | "settings" | "rules">("menu");
-  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const storedSettings = useSyncExternalStore(subscribeStorage, settingsSnapshot, serverSettings);
+  const [draftSettings, setDraftSettings] = useState<Settings | null>(null);
+  const settings = draftSettings ?? storedSettings;
+  const setSettings = (next: Settings) => setDraftSettings(next);
   const [local, setLocal] = useState<GameState | null>(null);
   const [online, setOnline] = useState<OnlineRoom | null>(null);
   const [secret, setSecret] = useState("");
@@ -52,8 +82,9 @@ export default function App() {
   const you = online?.you ?? null;
 
   useEffect(() => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  }, [settings]);
+    if (!draftSettings) return;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(draftSettings));
+  }, [draftSettings]);
 
   useEffect(() => {
     if (!local) return;
@@ -67,6 +98,7 @@ export default function App() {
         .then((res) => res.json())
         .then((room: OnlineRoom) => {
           if (room.game || room.seats) setOnline({ ...room, secret });
+          if (room.game) setScreen((current) => (current === "lobby" ? "game" : current));
         })
         .catch(() => undefined);
     }, 700);
@@ -133,7 +165,8 @@ export default function App() {
     if (action.type === "payJail") sfx.jail();
   }
 
-  const canContinue = useMemo(() => Boolean(localStorage.getItem(SAVE_KEY)), []);
+  const savedGame = useSyncExternalStore(subscribeStorage, savedGameSnapshot, noSavedGame);
+  const canContinue = Boolean(local) || Boolean(savedGame);
 
   if (screen === "menu") {
     return (

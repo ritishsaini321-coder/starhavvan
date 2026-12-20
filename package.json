@@ -5,25 +5,30 @@
   "type": "module",
   "description": "Starhaven, a multiplayer property-trading board game for up to 4 players.",
   "scripts": {
-    "dev": "node server/dev.mjs",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "dev": "next dev --port 43124 --hostname 127.0.0.1",
+    "build": "next build && node scripts/migrate.mjs",
+    "start": "next start --port 43124 --hostname 127.0.0.1",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc --noEmit --pretty false"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "framer-motion": "^15.0.3",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -33,6 +38,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",

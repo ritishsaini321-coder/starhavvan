@@ -1,5 +1,9 @@
 node_modules
 dist
 coverage
+.next
+.pglite
+*.tsbuildinfo
 *.log
 .DS_Store
+next-env.d.ts
