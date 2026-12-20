@@ -1,12 +1,12 @@
 export type ColorGroup =
-  | "dust"
-  | "frost"
-  | "bloom"
-  | "ember"
-  | "flare"
-  | "tide"
-  | "grove"
-  | "void";
+  | "brown"
+  | "lightblue"
+  | "pink"
+  | "orange"
+  | "red"
+  | "yellow"
+  | "green"
+  | "darkblue";
 
 export type SpaceKind =
   | "start"
@@ -31,7 +31,7 @@ export interface Space {
   kind: SpaceKind;
   group?: ColorGroup;
   price?: number;
-  /** Rent for 0–4 habitats, then a dome. */
+  /** Rent for 0–4 houses, then a hotel. */
   rent?: [number, number, number, number, number, number];
   houseCost?: number;
   mortgage?: number;
@@ -80,7 +80,7 @@ export interface Player {
 
 export interface Holding {
   ownerId: string | null;
-  /** 0–4 habitats, 5 means a dome. */
+  /** 0–4 houses, 5 means a hotel. */
   houses: number;
   mortgaged: boolean;
 }
@@ -145,7 +145,7 @@ export interface GameState {
   lastMove: { playerId: string; path: number[] } | null;
   /** Set when a third failed jail roll still owes the move after the fine is paid. */
   pendingJailMove: boolean;
-  /** Credits each other player is owed after a speaker card is paid off. */
+  /** Cash each other player is owed after a chairman card is paid off. */
   pendingSpeakerPay: number;
   parkingPot: number;
   winnerId: string | null;
@@ -191,6 +191,9 @@ export interface SeatConfig {
 }
 
 export const TOKENS: TokenId[] = ["comet", "lantern", "spire", "kite", "anvil", "moth"];
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 6;
 
 export const DEFAULT_SETTINGS: Settings = {
   startingCash: 1500,
