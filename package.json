@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Starhaven, a multiplayer property-trading board game for up to 4 players.",
+  "description": "Monoply, a multiplayer world-cities board game for 2 to 6 players.",
   "scripts": {
     "dev": "next dev --port 43124 --hostname 127.0.0.1",
     "build": "next build && node scripts/migrate.mjs",

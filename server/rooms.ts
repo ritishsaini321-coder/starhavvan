@@ -112,7 +112,7 @@ export async function joinRoom(codeValue: string, name: string, token: TokenId):
   const room = await load(codeValue);
   if (!room) throw new Error("No table with that code.");
   if (room.game) throw new Error("That table has already started.");
-  if (room.seats.length >= 4) throw new Error("This table already has 4 players.");
+  if (room.seats.length >= 6) throw new Error("This table already has 6 players.");
   const clean = cleanName(name);
   if (!clean) throw new Error("Enter a name.");
   if (!TOKENS.includes(token)) throw new Error("Pick a token.");
@@ -133,7 +133,7 @@ export async function joinRoom(codeValue: string, name: string, token: TokenId):
 
 export async function addAi(room: Room, difficulty: Difficulty) {
   if (room.game) throw new Error("The game has started.");
-  if (room.seats.length >= 4) throw new Error("This table already has 4 players.");
+  if (room.seats.length >= 6) throw new Error("This table already has 6 players.");
   if (difficulty !== "easy" && difficulty !== "normal" && difficulty !== "hard") throw new Error("Unknown difficulty.");
   const token = TOKENS.find((item) => !room.seats.some((seat) => seat.token === item));
   if (!token) throw new Error("No token left.");

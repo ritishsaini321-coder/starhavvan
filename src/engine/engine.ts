@@ -9,7 +9,7 @@ import {
   SPACES,
   START_SALARY,
   UTILITIES,
-  credits,
+  money,
   isOwnable,
 } from "./board";
 import { cardById, FORTUNE_CARDS, TREASURY_CARDS } from "./cards";
@@ -110,8 +110,8 @@ function fail(state: GameState, error: string): ActionResult {
 }
 
 export function createGame(seats: SeatConfig[], settings: Partial<Settings> = {}, seed = 1): GameState {
-  if (seats.length < 2 || seats.length > 4) {
-    throw new Error("Starhaven needs 2 to 4 players.");
+  if (seats.length < 2 || seats.length > 6) {
+    throw new Error("Monoply needs 2 to 6 players.");
   }
   const merged: Settings = { ...DEFAULT_SETTINGS, ...settings };
   const state: GameState = {
@@ -162,14 +162,14 @@ export function createGame(seats: SeatConfig[], settings: Partial<Settings> = {}
   }
   state.fortune = shuffle(state, FORTUNE_CARDS.map((card) => card.id));
   state.treasury = shuffle(state, TREASURY_CARDS.map((card) => card.id));
-  log(state, `The colony opens. Each player starts with ${credits(merged.startingCash)}.`);
+  log(state, `The table opens. Each player starts with ${money(merged.startingCash)}.`);
   log(state, `${state.players[0].name} takes the first turn.`);
   return state;
 }
 
 function credit(state: GameState, player: Player, amount: number, reason: string) {
   player.cash += amount;
-  log(state, `${player.name} collected ${credits(amount)} ${reason}.`);
+  log(state, `${player.name} collected ${money(amount)} ${reason}.`);
 }
 
 function takeToBank(state: GameState, amount: number) {
@@ -189,12 +189,12 @@ function charge(
     payer.cash -= amount;
     if (creditorId === "bank") takeToBank(state, amount);
     else playerById(state, creditorId).cash += amount;
-    log(state, `${payer.name} paid ${credits(amount)} ${reason}.`);
+    log(state, `${payer.name} paid ${money(amount)} ${reason}.`);
     return true;
   }
   state.debt = { playerId: payer.id, amount, creditorId, reason };
   state.phase = "debt";
-  log(state, `${payer.name} owes ${credits(amount)} ${reason} and must raise the credits.`);
+  log(state, `${payer.name} owes ${money(amount)} ${reason} and must raise the money.`);
   return false;
 }
 
@@ -209,7 +209,7 @@ function settleDebt(state: GameState) {
     const creditor = playerById(state, debt.creditorId);
     if (!creditor.bankrupt) creditor.cash += debt.amount;
   }
-  log(state, `${payer.name} paid ${credits(debt.amount)} ${debt.reason}.`);
+  log(state, `${payer.name} paid ${money(debt.amount)} ${debt.reason}.`);
   state.debt = null;
   if (state.pendingSpeakerPay > 0) {
     const each = state.pendingSpeakerPay;
@@ -250,7 +250,7 @@ function moveAlong(state: GameState, player: Player, steps: number, collectStart
       const passedThrough = step < steps;
       const salary =
         !passedThrough && state.settings.doubleStartSalary ? START_SALARY * 2 : START_SALARY;
-      credit(state, player, salary, passedThrough ? "for passing Start Gate" : "for landing on Start Gate");
+      credit(state, player, salary, passedThrough ? "for passing GO" : "for landing on GO");
     }
   }
   state.lastMove = { playerId: player.id, path };
@@ -287,7 +287,7 @@ function returnRelease(state: GameState, deck: DeckName) {
 function applyCard(state: GameState, player: Player, deck: DeckName, id: number) {
   const card = cardById(deck, id);
   state.lastCard = { deck, text: card.text };
-  log(state, `${player.name} drew ${deck === "fortune" ? "Fortune" : "Treasury"}: ${card.text}`);
+  log(state, `${player.name} drew ${deck === "fortune" ? "Chance" : "Community Chest"}: ${card.text}`);
   const effect = card.effect;
   if (effect.type !== "release") {
     if (deck === "fortune") state.fortuneDiscard.push(id);
@@ -334,7 +334,7 @@ function applyCard(state: GameState, player: Player, deck: DeckName, id: number)
       if (other.cash >= effect.amount) {
         other.cash -= effect.amount;
         player.cash += effect.amount;
-        log(state, `${other.name} paid ${credits(effect.amount)} to ${player.name}.`);
+        log(state, `${other.name} paid ${money(effect.amount)} to ${player.name}.`);
       } else if (paid > 0 || other.cash < effect.amount) {
         charge(state, other, player.id, effect.amount, `to ${player.name}`);
         if (state.debt) return;
@@ -348,7 +348,7 @@ function applyCard(state: GameState, player: Player, deck: DeckName, id: number)
     if (player.cash >= total) {
       player.cash -= total;
       for (const other of others) other.cash += effect.amount;
-      log(state, `${player.name} paid ${credits(total)} to the other players.`);
+      log(state, `${player.name} paid ${money(total)} to the other players.`);
     } else {
       state.pendingSpeakerPay = effect.amount;
       charge(state, player, "bank", total, "to the other players");
@@ -368,7 +368,7 @@ function applyCard(state: GameState, player: Player, deck: DeckName, id: number)
     return;
   }
   if (effect.type === "jail") {
-    sendToJail(state, player, "was sent to the Holding Ring.");
+    sendToJail(state, player, "was sent to Jail.");
     return;
   }
   if (effect.type === "release") {
@@ -415,13 +415,13 @@ function resolveSpace(
     return;
   }
   if (def.kind === "gotojail") {
-    sendToJail(state, player, "was sent to the Holding Ring.");
+    sendToJail(state, player, "was sent to Jail.");
     return;
   }
   if (def.kind === "parking" && state.settings.freeParkingJackpot && state.parkingPot > 0) {
     const pot = state.parkingPot;
     state.parkingPot = 0;
-    credit(state, player, pot, "from the Commons Park pot");
+    credit(state, player, pot, "from the Free Parking pot");
     return;
   }
   if (!isOwnable(def.index)) return;
@@ -429,7 +429,7 @@ function resolveSpace(
   if (!item.ownerId) {
     if (player.cash >= (def.price ?? 0) || state.settings.auctions) {
       state.pendingBuy = def.index;
-      log(state, `${def.name} is unowned. ${player.name} may buy it for ${credits(def.price ?? 0)}.`);
+      log(state, `${def.name} is unowned. ${player.name} may buy it for ${money(def.price ?? 0)}.`);
     }
     return;
   }
@@ -443,7 +443,7 @@ function resolveSpace(
   if (def.kind === "property") rent = propertyRent(state, def.index);
   if (def.kind === "hub") rent = hubRent(state, owner.id, Boolean(options.hubDouble));
   if (def.kind === "utility") rent = utilityRent(state, owner.id, Boolean(options.utilityTen));
-  charge(state, player, owner.id, rent, `in fees to ${owner.name} for ${def.name}`);
+  charge(state, player, owner.id, rent, `in rent to ${owner.name} for ${def.name}`);
 }
 
 function finishLanding(state: GameState) {
@@ -490,9 +490,9 @@ function closeAuction(state: GameState) {
     const winner = playerById(state, auction.highBidderId);
     winner.cash -= auction.highBid;
     holding(state, auction.space).ownerId = winner.id;
-    log(state, `${winner.name} won ${def.name} for ${credits(auction.highBid)}.`);
+    log(state, `${winner.name} won ${def.name} for ${money(auction.highBid)}.`);
   } else {
-    log(state, `${def.name} received no bids and stays with the colony.`);
+    log(state, `${def.name} received no bids and stays with the bank.`);
   }
   state.auction = null;
   resumeAfterPause(state);
@@ -501,21 +501,21 @@ function closeAuction(state: GameState) {
 function canBuild(state: GameState, player: Player, space: number): string | null {
   const def = SPACES[space];
   const item = holding(state, space);
-  if (!def || def.kind !== "property" || !def.group || !def.houseCost) return "Only districts can be improved.";
-  if (item.ownerId !== player.id) return "You do not own that district.";
+  if (!def || def.kind !== "property" || !def.group || !def.houseCost) return "Only cities can be improved.";
+  if (item.ownerId !== player.id) return "You do not own that city.";
   if (!ownsFullSet(state, player.id, space)) return "You need the full color set.";
   if (setHasMortgage(state, space)) return "Lift every mortgage in the set before building.";
-  if (item.houses >= 5) return "That district already has a dome.";
+  if (item.houses >= 5) return "That city already has a hotel.";
   const group = GROUP_SPACES[def.group];
   const min = Math.min(...group.map((index) => holding(state, index).houses));
   if (item.houses > min) return "Build evenly across the set.";
   if (item.houses === 4) {
-    if (state.domesLeft < 1) return "No domes remain.";
-    if (player.cash < def.houseCost) return "You do not have enough credits.";
+    if (state.domesLeft < 1) return "No hotels remain.";
+    if (player.cash < def.houseCost) return "You do not have enough money.";
     return null;
   }
-  if (state.habitatsLeft < 1) return "No habitats remain.";
-  if (player.cash < def.houseCost) return "You do not have enough credits.";
+  if (state.habitatsLeft < 1) return "No houses remain.";
+  if (player.cash < def.houseCost) return "You do not have enough money.";
   return null;
 }
 
@@ -526,7 +526,7 @@ function canSell(state: GameState, player: Player, space: number): string | null
   if (item.houses <= 0) return "There is nothing to sell.";
   const max = Math.max(...GROUP_SPACES[def.group].map((index) => holding(state, index).houses));
   if (item.houses < max) return "Sell evenly across the set.";
-  if (item.houses === 5 && state.habitatsLeft < 4) return "The colony lacks 4 habitats to break this dome.";
+  if (item.houses === 5 && state.habitatsLeft < 4) return "The bank lacks 4 houses to break this hotel.";
   return null;
 }
 
@@ -630,7 +630,7 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
         if (doubles) {
           player.inJail = false;
           player.jailTurns = 0;
-          log(state, `${player.name} rolled doubles and left the Holding Ring.`);
+          log(state, `${player.name} rolled doubles and left Jail.`);
           moveAlong(state, player, first + second, true);
           resolveSpace(state, player);
           state.extraRoll = false;
@@ -639,7 +639,7 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
         }
         player.jailTurns += 1;
         if (player.jailTurns < 3) {
-          log(state, `${player.name} stays in the Holding Ring.`);
+          log(state, `${player.name} stays in Jail.`);
           state.phase = "manage";
           state.extraRoll = false;
           return { ok: true, state };
@@ -647,7 +647,7 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
         if (player.cash < JAIL_FINE && raiseCapacity(state, player) < JAIL_FINE) {
           log(state, `${player.name} cannot pay the holding fine.`);
         }
-        const paid = charge(state, player, "bank", JAIL_FINE, "to leave the Holding Ring");
+        const paid = charge(state, player, "bank", JAIL_FINE, "to leave Jail");
         player.inJail = false;
         player.jailTurns = 0;
         if (!paid) {
@@ -665,7 +665,7 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
       if (doubles) state.doublesInRow += 1;
       else state.doublesInRow = 0;
       if (state.doublesInRow >= 3) {
-        sendToJail(state, player, "rolled three doubles and was sent to the Holding Ring.");
+        sendToJail(state, player, "rolled three doubles and was sent to Jail.");
         state.phase = "manage";
         return { ok: true, state };
       }
@@ -680,11 +680,11 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
       const player = currentPlayer(state);
       const space = state.pendingBuy;
       const price = SPACES[space].price ?? 0;
-      if (player.cash < price) return fail(previous, "You do not have enough credits.");
+      if (player.cash < price) return fail(previous, "You do not have enough money.");
       player.cash -= price;
       holding(state, space).ownerId = player.id;
       state.pendingBuy = null;
-      log(state, `${player.name} bought ${SPACES[space].name} for ${credits(price)}.`);
+      log(state, `${player.name} bought ${SPACES[space].name} for ${money(price)}.`);
       resumeAfterPause(state);
       return { ok: true, state };
     }
@@ -694,7 +694,7 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
       state.pendingBuy = null;
       if (state.settings.auctions) beginAuction(state, space);
       else {
-        log(state, `${currentPlayer(state).name} left ${SPACES[space].name} with the colony.`);
+        log(state, `${currentPlayer(state).name} left ${SPACES[space].name} with the bank.`);
         resumeAfterPause(state);
       }
       return { ok: true, state };
@@ -702,14 +702,14 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
     case "bid": {
       const auction = state.auction;
       if (!auction) return fail(previous, "No auction is open.");
-      if (!Number.isInteger(action.amount)) return fail(previous, "Bid a whole number of credits.");
+      if (!Number.isInteger(action.amount)) return fail(previous, "Bid a whole dollar amount.");
       const minimum = auction.highBid + 1;
-      if (action.amount < minimum) return fail(previous, `Bid at least ${credits(minimum)}.`);
-      if (action.amount > actor.cash) return fail(previous, "You cannot bid more credits than you have.");
+      if (action.amount < minimum) return fail(previous, `Bid at least ${money(minimum)}.`);
+      if (action.amount > actor.cash) return fail(previous, "You cannot bid more money than you have.");
       auction.highBid = action.amount;
       auction.highBidderId = actor.id;
       auction.passed = auction.passed.filter((id) => id !== actor.id);
-      log(state, `${actor.name} bid ${credits(action.amount)} for ${SPACES[auction.space].name}.`);
+      log(state, `${actor.name} bid ${money(action.amount)} for ${SPACES[auction.space].name}.`);
       const remaining = solvent(state).filter((player) => !auction.passed.includes(player.id));
       if (remaining.length === 1) closeAuction(state);
       else nextAuctionActor(state);
@@ -729,25 +729,25 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
     case "payJail": {
       const player = currentPlayer(state);
       if (state.phase !== "jail" || !player.inJail) return fail(previous, "You are not held.");
-      if (player.cash < JAIL_FINE) return fail(previous, "You need 50 credits to leave.");
+      if (player.cash < JAIL_FINE) return fail(previous, "You need $50 to leave Jail.");
       player.cash -= JAIL_FINE;
       takeToBank(state, JAIL_FINE);
       player.inJail = false;
       player.jailTurns = 0;
       state.phase = "roll";
-      log(state, `${player.name} paid ${credits(JAIL_FINE)} to leave the Holding Ring.`);
+      log(state, `${player.name} paid ${money(JAIL_FINE)} to leave Jail.`);
       return { ok: true, state };
     }
     case "useRelease": {
       const player = currentPlayer(state);
       if (state.phase !== "jail" || !player.inJail) return fail(previous, "You are not held.");
       const card = player.jailCards.shift();
-      if (!card) return fail(previous, "You have no release pass.");
+      if (!card) return fail(previous, "You have no Get Out of Jail Free card.");
       returnRelease(state, card);
       player.inJail = false;
       player.jailTurns = 0;
       state.phase = "roll";
-      log(state, `${player.name} used a holding release.`);
+      log(state, `${player.name} used a Get Out of Jail Free card.`);
       return { ok: true, state };
     }
     case "build": {
@@ -762,11 +762,11 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
         item.houses = 5;
         state.habitatsLeft += 4;
         state.domesLeft -= 1;
-        log(state, `${player.name} raised a dome on ${def.name}.`);
+        log(state, `${player.name} built a hotel on ${def.name}.`);
       } else {
         item.houses += 1;
         state.habitatsLeft -= 1;
-        log(state, `${player.name} built a habitat on ${def.name}.`);
+        log(state, `${player.name} built a house on ${def.name}.`);
       }
       return { ok: true, state };
     }
@@ -782,12 +782,12 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
         state.domesLeft += 1;
         state.habitatsLeft -= 4;
         player.cash += refund;
-        log(state, `${player.name} sold the dome on ${def.name}.`);
+        log(state, `${player.name} sold the hotel on ${def.name}.`);
       } else {
         item.houses -= 1;
         state.habitatsLeft += 1;
         player.cash += refund;
-        log(state, `${player.name} sold a habitat on ${def.name}.`);
+        log(state, `${player.name} sold a house on ${def.name}.`);
       }
       return { ok: true, state };
     }
@@ -802,7 +802,7 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
       }
       item.mortgaged = true;
       player.cash += def.mortgage ?? 0;
-      log(state, `${player.name} mortgaged ${def.name} for ${credits(def.mortgage ?? 0)}.`);
+      log(state, `${player.name} mortgaged ${def.name} for ${money(def.mortgage ?? 0)}.`);
       return { ok: true, state };
     }
     case "unmortgage": {
@@ -814,15 +814,15 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
       const item = holding(state, action.space);
       if (!def || item.ownerId !== player.id || !item.mortgaged) return fail(previous, "That deed is not mortgaged.");
       const cost = (def.mortgage ?? 0) + interestOn(def.mortgage ?? 0);
-      if (player.cash < cost) return fail(previous, "You do not have enough credits.");
+      if (player.cash < cost) return fail(previous, "You do not have enough money.");
       player.cash -= cost;
       item.mortgaged = false;
-      log(state, `${player.name} lifted the mortgage on ${def.name} for ${credits(cost)}.`);
+      log(state, `${player.name} lifted the mortgage on ${def.name} for ${money(cost)}.`);
       return { ok: true, state };
     }
     case "payDebt": {
       if (!state.debt || state.debt.playerId !== playerId) return fail(previous, "You have no debt to pay.");
-      if (actor.cash < state.debt.amount) return fail(previous, "You still need more credits.");
+      if (actor.cash < state.debt.amount) return fail(previous, "You still need more money.");
       settleDebt(state);
       finishForcedJailMove(state, actor);
       return { ok: true, state };
@@ -830,7 +830,7 @@ export function applyAction(previous: GameState, playerId: string, action: Actio
     case "bankrupt": {
       if (!state.debt || state.debt.playerId !== playerId) return fail(previous, "You can declare bankruptcy only while in debt.");
       if (raiseCapacity(state, actor) >= state.debt.amount) {
-        return fail(previous, "You can still raise enough credits to pay this debt.");
+        return fail(previous, "You can still raise enough money to pay this debt.");
       }
       resolveBankruptcy(state, actor);
       return { ok: true, state };
@@ -935,9 +935,9 @@ function validateTrade(
   },
 ): string | null {
   if (![trade.offerCash, trade.requestCash].every((amount) => Number.isInteger(amount) && amount >= 0)) {
-    return "Trade credits must be whole numbers.";
+    return "Trade amounts must be whole dollars.";
   }
-  if (trade.offerCash > from.cash || trade.requestCash > to.cash) return "A player cannot offer more credits than they have.";
+  if (trade.offerCash > from.cash || trade.requestCash > to.cash) return "A player cannot offer more money than they have.";
   for (const space of trade.offerSpaces) {
     if (holding(state, space).ownerId !== from.id) return "You can offer only your own deeds.";
     if (SPACES[space].group && GROUP_SPACES[SPACES[space].group!].some((index) => holding(state, index).houses > 0)) {
@@ -953,13 +953,13 @@ function validateTrade(
   const fromCards = [...from.jailCards];
   for (const card of trade.offerCards) {
     const index = fromCards.indexOf(card);
-    if (index < 0) return "You do not hold that release pass.";
+    if (index < 0) return "You do not hold that Get Out of Jail Free card.";
     fromCards.splice(index, 1);
   }
   const toCards = [...to.jailCards];
   for (const card of trade.requestCards) {
     const index = toCards.indexOf(card);
-    if (index < 0) return "They do not hold that release pass.";
+    if (index < 0) return "They do not hold that Get Out of Jail Free card.";
     toCards.splice(index, 1);
   }
   return null;
@@ -969,7 +969,7 @@ function resolveBankruptcy(state: GameState, player: Player) {
   const debt = state.debt;
   if (!debt) return;
   const creditorId = debt.creditorId;
-  // Buildings always return to the colony supply at half price, already reflected only if sold earlier.
+  // Buildings always return to the bank supply at half price, already reflected only if sold earlier.
   for (const space of ownedSpaces(state, player.id)) {
     const item = holding(state, space);
     if (item.houses === 5) {
@@ -987,7 +987,7 @@ function resolveBankruptcy(state: GameState, player: Player) {
       item.mortgaged = false;
     }
     for (const card of player.jailCards) returnRelease(state, card);
-    log(state, `${player.name}'s deeds returned to the colony.`);
+    log(state, `${player.name}'s deeds returned to the bank.`);
   } else {
     const creditor = playerById(state, creditorId);
     creditor.cash += player.cash;
@@ -999,14 +999,14 @@ function resolveBankruptcy(state: GameState, player: Player) {
         if (creditor.cash >= fee) {
           creditor.cash -= fee;
           takeToBank(state, fee);
-          log(state, `${creditor.name} paid ${credits(fee)} interest to keep ${SPACES[space].name} mortgaged.`);
+          log(state, `${creditor.name} paid ${money(fee)} interest to keep ${SPACES[space].name} mortgaged.`);
         } else {
           item.mortgaged = false;
         }
       }
     }
     creditor.jailCards.push(...player.jailCards);
-    log(state, `${creditor.name} received ${player.name}'s remaining credits and deeds.`);
+    log(state, `${creditor.name} received ${player.name}'s remaining cash and deeds.`);
   }
   player.cash = 0;
   player.jailCards = [];

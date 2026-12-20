@@ -20,14 +20,26 @@ function act(state: GameState, playerId: string, action: Parameters<typeof apply
 }
 
 describe("setup", () => {
-  it("starts 2 to 4 players with the configured cash and a 40-space board", () => {
+  it("starts 2 to 6 players with the configured cash and a 40-space board", () => {
     const state = game();
     expect(SPACES).toHaveLength(40);
     expect(state.players).toHaveLength(2);
     expect(state.players[0].cash).toBe(1500);
     expect(state.habitatsLeft).toBe(32);
     expect(state.domesLeft).toBe(12);
-    expect(() => createGame([seats[0]])).toThrow(/2 to 4/);
+    expect(() => createGame([seats[0]])).toThrow(/2 to 6/);
+    const six = createGame(
+      [
+        ...seats,
+        { name: "Cy", token: "spire", isAI: false, difficulty: "normal" },
+        { name: "Dee", token: "kite", isAI: false, difficulty: "normal" },
+        { name: "Eve", token: "anvil", isAI: false, difficulty: "normal" },
+        { name: "Fox", token: "moth", isAI: false, difficulty: "normal" },
+      ],
+      {},
+      1,
+    );
+    expect(six.players).toHaveLength(6);
   });
 
   it("replays the same dice from the same seed", () => {
@@ -198,7 +210,7 @@ describe("buying, jail, and building", () => {
     scarce.habitatsLeft = 0;
     const blocked = applyAction(scarce, "p1", { type: "build", space: 1 });
     expect(blocked.ok).toBe(false);
-    expect(blocked.error).toMatch(/habitats/);
+    expect(blocked.error).toMatch(/houses/);
   });
 
   it("mortgages for half and charges 10 percent to lift it", () => {
@@ -291,9 +303,15 @@ describe("auction, trade, debt, and bankruptcy", () => {
 });
 
 describe("board groups", () => {
-  it("keeps 22 districts in 8 color groups", () => {
-    const districts = SPACES.filter((space) => space.kind === "property");
-    expect(districts).toHaveLength(22);
+  it("keeps 22 cities in 8 color groups with classic prices and rents", () => {
+    const cities = SPACES.filter((space) => space.kind === "property");
+    expect(cities).toHaveLength(22);
     expect(Object.keys(GROUP_SPACES)).toHaveLength(8);
+    expect(SPACES[1]).toMatchObject({ name: "Cairo", price: 60, rent: [2, 10, 30, 90, 160, 250] });
+    expect(SPACES[3]).toMatchObject({ name: "Bangkok", price: 60 });
+    expect(SPACES[37]).toMatchObject({ name: "New York", price: 350, rent: [35, 175, 500, 1100, 1300, 1500] });
+    expect(SPACES[39]).toMatchObject({ name: "Monaco", price: 400, rent: [50, 200, 600, 1400, 1700, 2000] });
+    expect(SPACES.filter((space) => space.kind === "hub")).toHaveLength(4);
+    expect(SPACES.filter((space) => space.kind === "utility").map((space) => space.name)).toEqual(["Power Grid", "Water Works"]);
   });
 });
