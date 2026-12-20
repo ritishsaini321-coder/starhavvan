@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  color: #e7eefc;
+  background: #070b16;
+  font-family: "Segoe UI", sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(88, 140, 255, 0.18), transparent 32%),
+    radial-gradient(circle at 90% 10%, rgba(120, 255, 214, 0.08), transparent 28%),
+    #070b16;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: 1.45fr repeat(9, 1fr) 1.45fr;
+  grid-template-rows: 1.45fr repeat(9, 1fr) 1.45fr;
+  width: min(100%, 78vh);
+  aspect-ratio: 1;
+  background: #10182c;
+  border: 1px solid #2a3b63;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.space {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #16213a;
+  color: #e7eefc;
+  padding: 3px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.space:hover { filter: brightness(1.12); }
+.kind-fortune { background: #2a2150; }
+.kind-treasury { background: #1d3a34; }
+.kind-hub { background: #1c2c4a; }
+.kind-utility { background: #3a3118; }
+.kind-tax { background: #3a1d28; }
+.kind-start, .kind-jail, .kind-parking, .kind-gotojail { background: #1a2744; }
+
+.space .band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  top: 0;
+}
+
+.space-name {
+  margin-top: 10px;
+  max-width: 100%;
+  padding: 0 1px;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.05;
+  overflow: hidden;
+}
+
+.space-price {
+  font-size: 9px;
+  color: #b7c6e6;
+}
+
+.token-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+@media (max-width: 1024px) {
+  .board { width: min(100%, 72vh, 92vw); }
+  .space-name { margin-top: 6px; font-size: 8px; letter-spacing: -0.03em; }
+  .side-left, .side-right { flex-direction: row; justify-content: center; gap: 4px; }
+  .side-left .band, .side-right .band { width: 6px; height: auto; top: 0; bottom: 0; right: auto; left: 0; }
+  .side-right .band { left: auto; right: 0; }
+  .side-left .space-name, .side-right .space-name { margin-top: 0; }
+  .side-left .space-price, .side-right .space-price { display: none; }
+}
+@media (max-width: 900px) {
+  .space-name { font-size: 7px; }
+}
